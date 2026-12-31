@@ -118,6 +118,11 @@ final class RefreshCoordinator: ObservableObject {
 
     func seedSnapshotsForScreenshot() {
         suppressFetches = true
+        // Show every service and the rings regardless of the user's
+        // Settings — screenshots document the full panel, and the user's
+        // own on/off prefs must not leak into them (in-memory only).
+        enabledKinds = ProviderKind.allCases
+        showRings = true
         let now = Date()
         func window(_ label: String, _ pct: Double, _ hours: Double) -> UsageWindow {
             UsageWindow(label: label, usedPercent: pct,
