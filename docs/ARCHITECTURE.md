@@ -44,7 +44,7 @@ If no screen has a notch, the fallback is a pill centred just below the menu bar
 
 ### The collapsed pill is not centred — deliberately
 
-The rings live in a left wing beside the camera. The visible collapsed rect is therefore asymmetric: `notchRect` extended left by the wing width (0pt with rings hidden or no services enabled, 28/58/88pt for one/two/three rings).
+The rings live in a left wing beside the camera. The visible collapsed rect is therefore asymmetric: `notchRect` extended left by the wing width (0pt with rings hidden or no services enabled; otherwise rings + gaps + padding that matches the vertical centering, so the gap around each ring is uniform — 38/68/98pt for one/two/three rings on a 38pt notch). The pill's left edge is a semicircle (`notchHeight/2` radius) concentric with the leftmost ring, so the curve follows the ring at that same uniform distance instead of crowding it.
 
 `RootView` offsets the shape within the panel so its left edge lands exactly on that rect. Centre-aligning instead would shift the pill right by half the asymmetry and push rings underneath the physical bezel, where the display cannot draw. This was a real bug once; the offset is computed from `panelFrame().minX`, not assumed.
 
@@ -116,8 +116,8 @@ Where each sign-in lives on disk:
 | Service | Source | Notes |
 | --- | --- | --- |
 | Claude Code | Keychain item `Claude Code-credentials`, or `~/.claude/.credentials.json` on older versions | Read via `/usr/bin/security find-generic-password -w` (see below) |
-| ChatGPT | `openai` entry in `~/.local/share/opencode/auth.json` (`access`, `accountId`, `expires`) | Written there by OpenCode's ChatGPT login; Codex CLI's `~/.codex/auth.json` has the same shape but is not read |
-| OpenCode Go | `opencode-go` entry (`key`) in the same `auth.json` | A workspace API key |
+| ChatGPT | `openai` entry in `~/.local/share/opencode/auth.json` (`access`, `accountId`, `expires`), falling back to `tokens.access_token`/`account_id` in `~/.codex/auth.json` | Written by OpenCode's ChatGPT login, or by a `codex login` browser sign-in — both are reused, so either browser flow works |
+| OpenCode Go | `opencode-go` entry (`key`) in the same `auth.json`, falling back to the identical `opencode` entry | A workspace API key; the `opencode` entry is what OpenCode's own browser sign-in (`opencode auth login`) writes, so an existing browser sign-in is reused instead of asking for the key again |
 
 The `security` command is used for the Keychain item on purpose: Claude Code rewrites the item's access list on every token refresh, so a direct Keychain read from this app would produce an "allow access" prompt roughly daily. The `security` tool is already on the item's access list, so reads are silent. The read runs with a 3-second timeout so an unexpected prompt cannot hang a refresh.
 
@@ -128,9 +128,9 @@ API-key Claude logins have no plan limits to query. They are detected via `prima
 Sign out / connect actions in Settings (and only there) mutate credentials:
 
 - Claude sign out: `claude auth logout` first (official CLI owns cleanup); fallback deletes the Keychain item and credentials file, and strips `primaryApiKey` from `~/.claude.json`.
-- ChatGPT sign out: removes the `openai` entry from `auth.json`.
-- OpenCode Go connect/sign out: sets/removes the `opencode-go` entry.
-- Sign-in flows for Claude/ChatGPT open Terminal on the provider's own login command (`claude auth login`, `codex login`, or `opencode auth login`). The app does not handle OAuth itself.
+- ChatGPT sign out: removes the `openai` entry from `auth.json` and the `tokens` from Codex's `auth.json` (both are read paths now, so both must clear or sign-out would silently snap back).
+- OpenCode Go connect/sign out: sets/removes the `opencode-go` entry; if the `opencode` entry holds the same key it is removed too (it's the same credential under the second provider id — leaving it would resurrect the sign-in via the fallback read).
+- Sign-in flows for all three providers open Terminal on the provider's own login command (`claude auth login`, `codex login`, or `opencode auth login` — the last is Go's browser sign-in and stores the key itself). The app does not handle OAuth itself. Go's Settings row also keeps a paste-a-key fallback, with a Paste button that fills the field from the clipboard (Cmd+V into the secure field proved unreliable in that window); expired Claude/ChatGPT sign-ins get a direct "Sign In…" button instead of forcing sign-out first.
 
 Before `auth.json` or `~/.claude.json` is rewritten, a copy is saved next to it as `<file>.aiusagenotch-backup`, and the original file permissions are preserved. The dictionary mutation itself is a pure function (`CredentialActions.mutated`) covered by tests, so other providers' entries cannot be clobbered by accident.
 

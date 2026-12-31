@@ -74,27 +74,58 @@ enum Credentials {
     }
 
     static func readOpenAI() -> OpenAIAccess? {
-        guard let auth = opencodeAuth(),
-              let entry = auth["openai"] as? [String: Any],
-              let token = entry["access"] as? String, !token.isEmpty
-        else { return nil }
-        var expires: Date?
-        if let ms = entry["expires"] as? Double {
-            expires = Date(timeIntervalSince1970: ms / 1000)
+        if let auth = opencodeAuth(),
+           let entry = auth["openai"] as? [String: Any],
+           let token = entry["access"] as? String, !token.isEmpty {
+            var expires: Date?
+            if let ms = entry["expires"] as? Double {
+                expires = Date(timeIntervalSince1970: ms / 1000)
+            }
+            return OpenAIAccess(
+                token: token,
+                accountID: entry["accountId"] as? String,
+                expiresAt: expires
+            )
         }
+        // Fallback: a browser sign-in made with the Codex CLI (`codex login`,
+        // which is what Settings' ChatGPT "Sign In…" runs) stores its OAuth
+        // tokens in ~/.codex/auth.json instead. Without this fallback that
+        // sign-in was invisible here and ChatGPT stayed "signed out" forever.
+        let codexURL = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".codex/auth.json")
+        guard let data = try? Data(contentsOf: codexURL),
+              let access = parseCodexAuth(data) else { return nil }
+        return access
+    }
+
+    /// Parses Codex CLI's ~/.codex/auth.json (`tokens.access_token` /
+    /// `account_id`). That file carries no expiry field, so `expiresAt` stays
+    /// nil and a dead token surfaces as an HTTP-401 `.expired` instead.
+    static func parseCodexAuth(_ data: Data) -> OpenAIAccess? {
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let tokens = obj["tokens"] as? [String: Any],
+              let token = tokens["access_token"] as? String, !token.isEmpty
+        else { return nil }
         return OpenAIAccess(
             token: token,
-            accountID: entry["accountId"] as? String,
-            expiresAt: expires
+            accountID: tokens["account_id"] as? String,
+            expiresAt: nil
         )
     }
 
     static func readOpenCodeGoKey() -> String? {
-        guard let auth = opencodeAuth(),
-              let entry = auth["opencode-go"] as? [String: Any],
-              let key = entry["key"] as? String, !key.isEmpty
-        else { return nil }
-        return key
+        guard let auth = opencodeAuth() else { return nil }
+        // `opencode-go` is the entry this app (and OpenCode Go login) writes.
+        // The same workspace key also lives under `opencode` when the user
+        // signed in to OpenCode in the browser (`opencode auth login`) —
+        // reuse that sign-in instead of making the user re-paste the key.
+        for providerID in ["opencode-go", "opencode"] {
+            if let entry = auth[providerID] as? [String: Any],
+               let key = entry["key"] as? String, !key.isEmpty {
+                return key
+            }
+        }
+        return nil
     }
 
     // MARK: Helpers

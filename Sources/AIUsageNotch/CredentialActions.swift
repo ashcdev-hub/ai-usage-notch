@@ -105,7 +105,38 @@ enum CredentialActions {
     }
 
     static func signOutChatGPT() -> Bool {
-        writeAuthEntry(key: "openai", entry: nil)
+        let opencodeOK = writeAuthEntry(key: "openai", entry: nil)
+        // `readOpenAI()` now also falls back to the Codex CLI's browser
+        // sign-in, so sign-out must clear that store too — otherwise the
+        // Codex token keeps ChatGPT "signed in" and Sign Out does nothing.
+        _ = signOutCodex()
+        return opencodeOK
+    }
+
+    /// Removes the OAuth tokens from ~/.codex/auth.json (backing the file up
+    /// first, like every other credential write here), leaving the rest of
+    /// Codex's config untouched.
+    @discardableResult
+    static func signOutCodex() -> Bool {
+        let url = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".codex/auth.json")
+        guard let data = try? Data(contentsOf: url),
+              var dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              dict["tokens"] != nil
+        else { return true } // nothing Codex-side to clear
+        let backup = url.appendingPathExtension("aiusagenotch-backup")
+        try? FileManager.default.copyItem(at: url, to: backup)
+        dict.removeValue(forKey: "tokens")
+        dict["OPENAI_API_KEY"] = nil
+        guard let out = try? JSONSerialization.data(
+            withJSONObject: dict, options: [.prettyPrinted, .sortedKeys])
+        else { return false }
+        do {
+            try out.write(to: url, options: .atomic)
+            return true
+        } catch {
+            return false
+        }
     }
 
     static func connectOpenCodeGo(key rawKey: String) -> Bool {
@@ -115,7 +146,20 @@ enum CredentialActions {
     }
 
     static func signOutOpenCodeGo() -> Bool {
-        writeAuthEntry(key: "opencode-go", entry: nil)
+        // The Go key may also be the one stored under `opencode` (written by
+        // OpenCode's own browser sign-in, and read back as a fallback by
+        // `readOpenCodeGoKey()`). If both entries hold the *same* key, it's
+        // one credential in two places — remove both, or sign-out would
+        // silently snap straight back to signed-in. A different `opencode`
+        // key (e.g. a separate Zen key) is left alone.
+        let auth = Credentials.opencodeAuth()
+        let goKey = (auth?["opencode-go"] as? [String: Any])?["key"] as? String
+        let ok = writeAuthEntry(key: "opencode-go", entry: nil)
+        if let goKey, !goKey.isEmpty,
+           (auth?["opencode"] as? [String: Any])?["key"] as? String == goKey {
+            _ = writeAuthEntry(key: "opencode", entry: nil)
+        }
+        return ok
     }
 
     // MARK: - Claude sign out (official CLI first, manual cleanup fallback)
@@ -191,6 +235,25 @@ enum CredentialActions {
         await openTerminalRunning(
             "\(claudeBinary()) auth login",
             hint: "Sign in to Claude in the browser tab that opens, then return to AI Usage Notch and press Refresh."
+        )
+    }
+
+    static func opencodeBinary() -> String {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        for candidate in ["\(home)/.local/bin/opencode", "/opt/homebrew/bin/opencode", "/usr/local/bin/opencode"] {
+            if FileManager.default.isExecutableFile(atPath: candidate) { return candidate }
+        }
+        return "opencode"
+    }
+
+    /// OpenCode Go's browser sign-in: `opencode auth login` (choose the
+    /// OpenCode Go / OpenCode provider) completes in the browser and writes
+    /// the workspace key to auth.json itself — no manual key entry. The
+    /// paste-a-key field in Settings stays as the fallback.
+    static func signInOpenCodeGo() async -> Bool {
+        await openTerminalRunning(
+            "\(opencodeBinary()) auth login",
+            hint: "Choose the OpenCode Go (or OpenCode) provider and sign in in the browser tab that opens. OpenCode stores the key itself — then return to AI Usage Notch and press Refresh."
         )
     }
 

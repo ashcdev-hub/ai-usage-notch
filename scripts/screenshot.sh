@@ -38,7 +38,13 @@ COL_X=$(( NOTCH_X - 104 ))
 capture() {
   local mode="$1" x="$2" y="$3" w="$4" h="$5" file="$6"
   pkill -x AIUsageNotch 2>/dev/null || true
-  sleep 0.5
+  # The app is single-instance: launching while the previous capture's
+  # instance is still dying makes the new one exit immediately and leaves
+  # the old panel on screen. Wait for it to actually be gone.
+  for _ in {1..20}; do
+    pgrep -x AIUsageNotch >/dev/null || break
+    sleep 0.25
+  done
   AIUSAGE_NOTCH_SCREENSHOT="$mode" "$APP_BIN" >/dev/null 2>&1 &
   sleep 3
   screencapture -x -R"${x},${y},${w},${h}" "$OUT/$file"

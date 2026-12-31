@@ -9,20 +9,31 @@ struct NotchGeometry {
     /// The physical cutout rect (or fallback pill rect) in screen coordinates.
     var notchRect: NSRect
 
-    /// Collapsed wing width for a given number of enabled rings (24pt rings,
-    /// 6pt gaps, 4pt total slack): 0 → 0, 1 → 28, 2 → 58, 3+ → 88.
-    static func wingWidth(forEnabledCount count: Int) -> CGFloat {
-        switch count {
-        case 0: return 0
-        case 1: return 28
-        case 2: return 58
-        default: return 88
-        }
+    /// Collapsed ring metrics, shared by the wing-width math and the view.
+    static let ringDiameter: CGFloat = 24
+    static let ringGap: CGFloat = 6
+
+    /// Padding between a ring and the wing on every side. It matches the
+    /// vertical centering ((notchHeight − ringDiameter) / 2) so the gap
+    /// around each ring is uniform — previously it was a fixed 2pt
+    /// horizontally against ~7pt vertically, crowding the left curve.
+    static func ringPadding(notchHeight: CGFloat) -> CGFloat {
+        max(4, (notchHeight - ringDiameter) / 2)
+    }
+
+    /// Collapsed wing width for a given number of enabled rings: rings +
+    /// gaps + uniform padding on both ends. At a 38pt notch: 0 → 0,
+    /// 1 → 38, 2 → 68, 3+ → 98.
+    static func wingWidth(forEnabledCount count: Int, notchHeight: CGFloat) -> CGFloat {
+        guard count > 0 else { return 0 }
+        let rings = CGFloat(count) * ringDiameter
+        let gaps = CGFloat(count - 1) * ringGap
+        return rings + gaps + 2 * ringPadding(notchHeight: notchHeight)
     }
 
     static let expandedWidth: CGFloat = 480
     static let panelHeight: CGFloat = 560    // transparent host window; shape animates inside
-    static let panelWidth: CGFloat = max(expandedWidth, 340 + wingWidth(forEnabledCount: 3) + 120)
+    static let panelWidth: CGFloat = max(expandedWidth, 340 + wingWidth(forEnabledCount: 3, notchHeight: 38) + 120)
 
     static func resolve() -> NotchGeometry {
         // Pin to the built-in notched display when present; NSScreen.main
@@ -43,6 +54,17 @@ struct NotchGeometry {
         let rect = NSRect(x: visible.midX - 170, y: visible.maxY - 40,
                           width: 340, height: 36)
         return NotchGeometry(screen: screen, hasNotch: false, notchRect: rect)
+    }
+
+    /// Corner radius of the collapsed pill's left (leading) edge. With
+    /// rings showing, the left edge is a semicircle of radius notchHeight/2
+    /// centred on the leftmost ring — ring centre sits ringPadding+12pt
+    /// from the left edge and notchHeight/2 from the top at mid-height —
+    /// so the curve is exactly concentric with that ring, with the same
+    /// uniform padding between ring and edge all the way round. Flush
+    /// (wing 0) keeps the small radius that matches the notch's own corners.
+    func collapsedLeadingRadius(wingWidth: CGFloat) -> CGFloat {
+        wingWidth > 0 ? notchRect.height / 2 : 4
     }
 
     /// Visible shape while collapsed: notch plus a left wing holding the
@@ -137,7 +159,8 @@ final class NotchController: ObservableObject {
     /// or zero enabled services collapse the wing to nothing.
     var collapsedWingWidth: CGFloat {
         guard let coordinator, coordinator.showRings else { return 0 }
-        return NotchGeometry.wingWidth(forEnabledCount: coordinator.enabledKinds.count)
+        return NotchGeometry.wingWidth(forEnabledCount: coordinator.enabledKinds.count,
+                                       notchHeight: geometry.notchRect.height)
     }
 
     var expandedHeight: CGFloat {
@@ -155,7 +178,7 @@ final class NotchController: ObservableObject {
             if snap.footnote != nil || snap.state == .stale { height += 15 }
             height += 13 // card spacing/divider
         }
-        height += 32 // footer hint + bottom padding (measured against real layout)
+        height += 18 // bottom padding (+ slack); the old footer hint text is gone
         return min(max(height, 300), 520)
     }
 

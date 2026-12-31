@@ -18,11 +18,17 @@ struct RootView: View {
         let collapsedRect = geo.collapsedRect(wingWidth: controller.collapsedWingWidth)
         let targetWidth = controller.isExpanded ? NotchGeometry.expandedWidth : collapsedRect.width
         let targetHeight = controller.isExpanded ? expandedHeight : geo.notchRect.height
-        let topRadius: CGFloat = controller.isExpanded ? 6 : 4
-        let bottomRadius: CGFloat = controller.isExpanded ? 20 : 10
+        // Collapsed: the left edge is a semicircle concentric with the
+        // leftmost ring (see collapsedLeadingRadius); the right edge keeps
+        // the notch-corner radii. Expanded keeps its own card radii.
+        let collapsedLeading = geo.collapsedLeadingRadius(wingWidth: controller.collapsedWingWidth)
+        let topLeadingRadius: CGFloat = controller.isExpanded ? 6 : collapsedLeading
+        let bottomLeadingRadius: CGFloat = controller.isExpanded ? 20 : collapsedLeading
+        let trailingTopRadius: CGFloat = controller.isExpanded ? 6 : 4
+        let trailingBottomRadius: CGFloat = controller.isExpanded ? 20 : 10
         let shape = UnevenRoundedRectangle(
-            topLeadingRadius: topRadius, bottomLeadingRadius: bottomRadius,
-            bottomTrailingRadius: bottomRadius, topTrailingRadius: topRadius,
+            topLeadingRadius: topLeadingRadius, bottomLeadingRadius: bottomLeadingRadius,
+            bottomTrailingRadius: trailingBottomRadius, topTrailingRadius: trailingTopRadius,
             style: .continuous
         )
         // The visible shape must sit exactly over its screen-space rect.
@@ -83,9 +89,9 @@ struct CollapsedView: View {
             // panel ends flush at the notch edge. Wing width 0 (rings
             // hidden or every service off) renders the flush invisible pill.
             if wingWidth > 0 {
-                HStack(spacing: 6) {
+                HStack(spacing: NotchGeometry.ringGap) {
                     ForEach(coordinator.enabledKinds, id: \.self) { kind in
-                        UsageRing(kind: kind, diameter: 24, coordinator: coordinator)
+                        UsageRing(kind: kind, diameter: NotchGeometry.ringDiameter, coordinator: coordinator)
                     }
                 }
                 .frame(width: wingWidth, height: geometry.notchRect.height)
@@ -164,14 +170,6 @@ struct ExpandedView: View {
                     }
                 }
                 Spacer(minLength: 0)
-                Text(controller.isPinned
-                     ? "Pinned — click the notch or click outside to close"
-                     : (AppSettings.hoverEnabled()
-                        ? "Hover to open · click the notch to pin · click outside to close"
-                        : "Click the notch to pin · click outside to close"))
-                    .font(.system(size: 9.5))
-                    .foregroundStyle(Color.white.opacity(0.35))
-                    .frame(maxWidth: .infinity, alignment: .center)
             }
             .padding(.horizontal, 16)
             .padding(.top, 10)
@@ -181,9 +179,10 @@ struct ExpandedView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Text("AI Usage")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white)
+            // No "AI Usage" title: it pushed the "updated …" label right
+            // into the physical notch, where the bezel cut it off. With the
+            // title gone the timestamp sits at the panel's left edge, clear
+            // of the notch.
             if let latest = coordinator.snapshots.values.map(\.fetchedAt).max() {
                 Text("updated \(latest, style: .time)")
                     .font(.system(size: 9.5))

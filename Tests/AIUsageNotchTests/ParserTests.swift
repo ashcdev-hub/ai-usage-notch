@@ -107,11 +107,32 @@ final class ParserTests: XCTestCase {
     }
 
     func testWingWidthForEnabledCounts() {
-        XCTAssertEqual(NotchGeometry.wingWidth(forEnabledCount: 0), 0)
-        XCTAssertEqual(NotchGeometry.wingWidth(forEnabledCount: 1), 28)
-        XCTAssertEqual(NotchGeometry.wingWidth(forEnabledCount: 2), 58)
-        XCTAssertEqual(NotchGeometry.wingWidth(forEnabledCount: 3), 88)
-        XCTAssertEqual(NotchGeometry.wingWidth(forEnabledCount: 9), 88)
+        // 38pt notch: padding = (38-24)/2 = 7 per side, so the gap around
+        // every ring is uniform (2*7 slack) instead of the old fixed 2pt.
+        XCTAssertEqual(NotchGeometry.wingWidth(forEnabledCount: 0, notchHeight: 38), 0)
+        XCTAssertEqual(NotchGeometry.wingWidth(forEnabledCount: 1, notchHeight: 38), 38)
+        XCTAssertEqual(NotchGeometry.wingWidth(forEnabledCount: 2, notchHeight: 38), 68)
+        XCTAssertEqual(NotchGeometry.wingWidth(forEnabledCount: 3, notchHeight: 38), 98)
+        // 32pt notch: padding shrinks to 4 per side.
+        XCTAssertEqual(NotchGeometry.wingWidth(forEnabledCount: 1, notchHeight: 32), 32)
+        XCTAssertEqual(NotchGeometry.wingWidth(forEnabledCount: 3, notchHeight: 32), 92)
+        // Very short notches keep the 4pt minimum padding.
+        XCTAssertEqual(NotchGeometry.wingWidth(forEnabledCount: 1, notchHeight: 20), 32)
+    }
+
+    func testCodexAuthParsing() throws {
+        // Shape written by `codex login` (browser sign-in) in ~/.codex/auth.json.
+        let json = """
+        {"auth_mode": "chatgpt", "OPENAI_API_KEY": null,
+         "tokens": {"access_token": "tok123", "account_id": "acct-9", "refresh_token": "r"},
+         "last_refresh": "2026-12-31T00:00:00Z"}
+        """
+        let access = try XCTUnwrap(Credentials.parseCodexAuth(data(json)))
+        XCTAssertEqual(access.token, "tok123")
+        XCTAssertEqual(access.accountID, "acct-9")
+        XCTAssertNil(access.expiresAt)
+        // API-key-only Codex files have no tokens to reuse.
+        XCTAssertNil(Credentials.parseCodexAuth(data(#"{"OPENAI_API_KEY": "sk-x"}"#)))
     }
 
     func testAuthDictMutationPreservesOtherProviders() {

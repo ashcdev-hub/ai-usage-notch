@@ -31,8 +31,8 @@ This builds the app, signs it with your Apple Development certificate if you hav
 The app reuses sign-ins you already have:
 
 - **Claude Code** — your existing `claude` login.
-- **ChatGPT** — your existing OpenCode/Codex ChatGPT login.
-- **OpenCode Go** — your OpenCode Go API key from `~/.local/share/opencode/auth.json`, or paste one in Settings.
+- **ChatGPT** — your existing OpenCode or Codex (`codex login`) ChatGPT login.
+- **OpenCode Go** — the workspace key from your OpenCode browser sign-in in `~/.local/share/opencode/auth.json` (reused automatically), with a paste-a-key fallback in Settings.
 
 Settings also has sign-in and sign-out actions for each service. Nothing is uploaded anywhere except the three providers' own usage endpoints. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for where credentials live and what the app may and may not do with them.
 

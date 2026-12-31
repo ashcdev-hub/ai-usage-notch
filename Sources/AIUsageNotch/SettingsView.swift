@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import ServiceManagement
 
 struct SettingsView: View {
@@ -105,14 +106,28 @@ struct SettingsView: View {
                 if busyKind == kind {
                     ProgressView().controlSize(.small)
                 } else if let currentPresence, currentPresence.hasCredentials {
+                    // An expired browser sign-in can be renewed directly —
+                    // don't force a sign-out/sign-in round trip.
+                    if currentPresence == .expired, kind != .opencodeGo {
+                        Button("Sign In…") { signIn(kind) }
+                            .controlSize(.small)
+                    }
                     Button("Sign Out", role: .destructive) { signOut(kind) }
                         .controlSize(.small)
                 } else if currentPresence == .signedOut {
                     if kind == .opencodeGo {
-                        // Go sign-in = paste the workspace API key.
+                        // Preferred: OpenCode's own browser sign-in, which
+                        // stores the workspace key itself. The pasted key is
+                        // only a fallback — and the Paste button makes sure
+                        // it can actually be pasted even when the secure
+                        // field doesn't take Cmd+V.
+                        Button("Sign In…") { signIn(kind) }
+                            .controlSize(.small)
                         SecureField("OpenCode Go API key", text: $goKey)
-                            .frame(width: 190)
+                            .frame(width: 140)
                             .textFieldStyle(.roundedBorder)
+                        Button("Paste") { pasteGoKey() }
+                            .controlSize(.small)
                         Button("Connect") { connectGo() }
                             .controlSize(.small)
                             .disabled(goKey.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -170,10 +185,18 @@ struct SettingsView: View {
             switch kind {
             case .claude: _ = await CredentialActions.signInClaude()
             case .chatgpt: _ = await CredentialActions.signInChatGPT()
-            case .opencodeGo: break // handled by the Connect field
+            case .opencodeGo: _ = await CredentialActions.signInOpenCodeGo()
             }
             await reloadPresence()
             busyKind = nil
+        }
+    }
+
+    /// Fills the Go key field from the clipboard. (Cmd+V into the
+    /// SecureField proved unreliable in this window; a button always works.)
+    private func pasteGoKey() {
+        if let pasted = NSPasteboard.general.string(forType: .string) {
+            goKey = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
         }
     }
 

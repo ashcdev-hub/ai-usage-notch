@@ -102,7 +102,7 @@ All three fetchers live in `Providers.swift`. Each returns a `ProviderSnapshot` 
 
 - Endpoint: `GET https://chatgpt.com/backend-api/wham/usage`.
 - Headers: `Authorization: Bearer <access token>`, `ChatGPT-Account-Id: <account id>` when known.
-- Credentials: `openai` entry in `~/.local/share/opencode/auth.json`. This is a ChatGPT OAuth login made through OpenCode; the token is accepted by the Codex usage endpoint. If `expires` is in the past the fetcher returns `.expired` without calling.
+- Credentials: `openai` entry in `~/.local/share/opencode/auth.json`, falling back to `tokens.access_token`/`account_id` in `~/.codex/auth.json` (written by `codex login`). The Codex file has no expiry field, so a dead fallback token surfaces as a 401 → `.expired`. If the OpenCode `expires` is in the past the fetcher returns `.expired` without calling.
 - Response fields used:
   - `rate_limit.primary_window` / `secondary_window` — each has `used_percent`, `reset_at` (epoch seconds), `limit_window_seconds`. Labelled by window length (see Tests note above), sorted shortest first.
   - `code_review_rate_limit.primary_window` — "Code review · week" row when present.
@@ -114,7 +114,7 @@ All three fetchers live in `Providers.swift`. Each returns a `ProviderSnapshot` 
 ### OpenCode Go
 
 - Endpoint: `GET https://opencode.ai/inference/go/v1/usage` (documented at opencode.ai/docs/console/go).
-- Headers: `Authorization: Bearer <api key>` from the `opencode-go` entry in `auth.json`.
+- Headers: `Authorization: Bearer <api key>` from the `opencode-go` entry in `auth.json`, falling back to the `opencode` entry (the same workspace key written by `opencode auth login`).
 - Response: `usage.rolling` (5h), `usage.weekly`, `usage.monthly`, each `{status, percent, resetsAt}`. `status: "rate-limited"` displays as 100%.
 - HTTP 403 with an entitlement error means the key has no active Go subscription → `.noSubscription`.
 
