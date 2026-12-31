@@ -159,7 +159,7 @@ The script launches the installed binary directly (not via `open`, so the env va
 
 **Keychain prompt appears.** Should not happen in normal use because reads go through `/usr/bin/security`. If you changed signing identity or moved the app, macOS may ask once; re-signing with the original identity (`security find-identity -v -p codesigning`) and reinstalling settles it.
 
-**Panel does not appear.** Check the process is running (`pgrep -x AIUsageNotch`), that you are on the built-in display (external-only setups use the fallback pill below the menu bar), and that the app was launched from `/Applications`. A second instance exits immediately by design (single-instance guard in `AppMain`).
+**Panel does not appear.** Check the process is running (`pgrep -x AIUsageNotch`), that the app can anchor to a screen (the notched display if your Mac has one, otherwise the fallback pill below the menu bar on the main screen), and that the app was launched from `/Applications`. A second instance exits immediately by design (single-instance guard in `AppMain`).
 
 **Login item missing after updates.** Registering requires the app to stay at one path with one signing identity. Delete stale entries under System Settings → General → Login Items, then toggle "Launch at login" in Settings again.
 

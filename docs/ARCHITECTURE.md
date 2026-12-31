@@ -38,7 +38,7 @@ Nothing about the notch is hardcoded. `NotchGeometry.resolve()` reads:
 - `safeAreaInsets.top` — notch height,
 - `auxiliaryTopLeftArea` / `auxiliaryTopRightArea` — the menu-bar strips either side of the camera; the notch width is the screen width minus both.
 
-It prefers the first screen with a nonzero top inset (the built-in display) over `NSScreen.main`, because "main" changes with keyboard focus once an external monitor is attached. On `didChangeScreenParametersNotification` the geometry is recomputed and the panel repositioned.
+It prefers the first screen with a nonzero top inset (the notched display, on any Mac that has one) over `NSScreen.main`, because "main" changes with keyboard focus once an external monitor is attached. On `didChangeScreenParametersNotification` the geometry is recomputed and the panel repositioned.
 
 If no screen has a notch, the fallback is a pill centred just below the menu bar.
 

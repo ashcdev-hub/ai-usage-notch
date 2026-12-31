@@ -36,7 +36,7 @@ struct NotchGeometry {
     static let panelWidth: CGFloat = max(expandedWidth, 340 + wingWidth(forEnabledCount: 3, notchHeight: 38) + 120)
 
     static func resolve() -> NotchGeometry {
-        // Pin to the built-in notched display when present; NSScreen.main
+        // Pin to the notched display when present; NSScreen.main
         // changes with keyboard focus once external displays are attached.
         let screen = NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main ?? NSScreen.screens[0]
         let frame = screen.frame

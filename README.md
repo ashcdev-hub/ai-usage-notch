@@ -1,6 +1,6 @@
 # AI Usage Notch
 
-Shows how much of your Claude Code, ChatGPT, and OpenCode Go usage limits you have left, in the MacBook notch.
+Shows how much of your Claude Code, ChatGPT, and OpenCode Go usage limits you have left, right in your Mac's notch.
 
 ![Collapsed notch with three usage rings](docs/screenshots/collapsed.png)
 
@@ -8,7 +8,7 @@ Shows how much of your Claude Code, ChatGPT, and OpenCode Go usage limits you ha
 
 ## How it works
 
-- Hover or click the notch to open the panel. Click again (or click outside it) to close.
+- Hover or click the notch to open the panel. Click again (or click outside it) to close. (On a Mac without a notch, the panel appears as a pill just below the menu bar instead.)
 - Collapsed, it shows one ring per service beside the camera, with the service logo inside. Rings can be hidden in Settings.
 - Only subscribe to one or two of the services? Turn the others off in Settings. Disabled services are not fetched or shown.
 - Usage refreshes every two minutes. You get a notification at 80% and 100% of a limit.
